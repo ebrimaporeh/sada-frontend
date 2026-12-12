@@ -1,22 +1,27 @@
 import { useState } from 'react'
-import { Mail, ArrowLeft, CheckCircle2 } from 'lucide-react'
+import { Mail, ArrowLeft, CheckCircle2, AlertCircle } from 'lucide-react'
 import { Link } from '@tanstack/react-router'
 import { useRequestPasswordReset } from '@/hooks/useAuth'
 import { AuthShell } from '@/components/custom/AuthShell'
 import { ROUTES } from '@/constants'
 
+const GENERIC_ERROR = 'Something went wrong. Please try again in a few minutes.'
+
 export function ForgotPasswordPage() {
   const [email, setEmail] = useState('')
   const [submitted, setSubmitted] = useState(false)
+  const [error, setError] = useState('')
   const requestReset = useRequestPasswordReset()
 
   const handleSubmit = (e) => {
     e.preventDefault()
+    setError('')
     requestReset.mutate(email, {
-      // Show the same confirmation regardless of whether the email exists,
-      // so this can't be used to probe which addresses have accounts.
+      // Success shows the same "If an account exists" confirmation whether or
+      // not the email is registered, so this can't probe for accounts.
       onSuccess: () => setSubmitted(true),
-      onError: () => setSubmitted(true),
+      // Never show the server's text: a fixed message can't leak anything.
+      onError: () => setError(GENERIC_ERROR),
     })
   }
 
@@ -64,6 +69,12 @@ export function ForgotPasswordPage() {
                 />
               </div>
             </div>
+
+            {error && (
+              <div className="rounded-md bg-destructive/10 p-3 text-sm text-destructive flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" /> {error}
+              </div>
+            )}
 
             <button
               type="submit"
