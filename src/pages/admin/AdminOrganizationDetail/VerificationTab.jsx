@@ -3,6 +3,7 @@ import { ArrowRight, Loader2 } from 'lucide-react'
 import { SectionCard } from '../AdminCampaignDetail/shared'
 import { VERIFICATION_STATUS_BADGE } from '../shared/verificationDisplay'
 import { useOrganizationVerificationHistory } from '@/hooks/useUsers'
+import { VerificationImage } from '@/components/custom/VerificationImage'
 import { cn } from '@/utils/cn'
 
 function InfoField({ label, value }) {
@@ -15,7 +16,7 @@ function InfoField({ label, value }) {
 }
 
 export function VerificationTab({ organization }) {
-  const { data: verification, isLoading } = useOrganizationVerificationHistory(organization.id)
+  const { data: verification, isLoading, refetch: refreshVerification } = useOrganizationVerificationHistory(organization.id)
 
   if (isLoading) {
     return (
@@ -56,7 +57,7 @@ export function VerificationTab({ organization }) {
               ].filter((d) => d.url).map((d) => (
                 <a key={d.label} href={d.url} target="_blank" rel="noreferrer" className="block group">
                   <div className="rounded-lg overflow-hidden border aspect-video bg-muted">
-                    <img src={d.url} alt={d.label} className="w-full h-full object-cover group-hover:opacity-80 transition-opacity" />
+                    <VerificationImage src={d.url} alt={d.label} onExpired={refreshVerification} className="w-full h-full object-cover group-hover:opacity-80 transition-opacity" />
                   </div>
                 </a>
               ))}

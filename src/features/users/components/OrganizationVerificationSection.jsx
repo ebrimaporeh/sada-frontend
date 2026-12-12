@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { ShieldCheck, Upload, AlertCircle, Clock, CheckCircle2, XCircle, X, Image as ImageIcon, ZoomIn } from 'lucide-react'
+import { VerificationImage } from '@/components/custom/VerificationImage'
 import { useMyOrganizationVerification, useSubmitOrganizationVerification } from '@/hooks/useUsers'
 import { formatDate } from '@/utils/formatters'
 import { ImageZoomModal } from '@/components/custom/ImageZoomModal'
@@ -74,7 +75,7 @@ function FilePicker({ label, file, onChange, required }) {
   )
 }
 
-function SubmittedDocs({ verification }) {
+function SubmittedDocs({ verification, onExpired }) {
   const [zoomedPhoto, setZoomedPhoto] = useState(null)
 
   const docs = [
@@ -95,9 +96,10 @@ function SubmittedDocs({ verification }) {
             className="block group text-left"
           >
             <div className="relative rounded-lg overflow-hidden border bg-muted">
-              <img
+              <VerificationImage
                 src={d.url}
                 alt={d.label}
+                onExpired={onExpired}
                 className="w-full h-40 object-contain"
               />
               <span className="absolute inset-0 bg-black/0 group-hover:bg-black/30 transition-colors flex items-center justify-center">
@@ -121,7 +123,7 @@ function SubmittedDocs({ verification }) {
   )
 }
 
-function VerificationDetails({ verification }) {
+function VerificationDetails({ verification, onExpired }) {
   if (!verification) return null
 
   return (
@@ -130,7 +132,7 @@ function VerificationDetails({ verification }) {
         <p className="text-[10px] text-muted-foreground uppercase tracking-wide">Registration Number</p>
         <p className="text-sm font-medium">{verification.registration_number || '-'}</p>
       </div>
-      <SubmittedDocs verification={verification} />
+      <SubmittedDocs verification={verification} onExpired={onExpired} />
     </div>
   )
 }
@@ -146,7 +148,7 @@ function VerificationDetails({ verification }) {
 // separate, per-person flow). Which member happens to submit this doesn't
 // matter; what's being proven is that the org itself is real.
 export function OrganizationVerificationSection({ organization }) {
-  const { data: verification, isLoading } = useMyOrganizationVerification(organization.id)
+  const { data: verification, isLoading, refetch: refreshVerification } = useMyOrganizationVerification(organization.id)
   const submitVerification = useSubmitOrganizationVerification(organization.id)
 
   const [registrationNumber, setRegistrationNumber] = useState('')
@@ -211,7 +213,7 @@ export function OrganizationVerificationSection({ organization }) {
           <p className="text-xs text-muted-foreground">
             Your organization was verified{verification?.reviewed_at ? ` on ${formatDate(verification.reviewed_at)}` : ''}.
           </p>
-          {verification && <VerificationDetails verification={verification} />}
+          {verification && <VerificationDetails verification={verification} onExpired={refreshVerification} />}
         </div>
       ) : verification && verification.status === 'pending' ? (
         <div className="text-xs text-muted-foreground border rounded-lg p-3 bg-muted/30 space-y-3">
@@ -219,7 +221,7 @@ export function OrganizationVerificationSection({ organization }) {
             <p>Submitted {formatDate(verification.created_at)}.</p>
             <p>We'll email you once it's been reviewed.</p>
           </div>
-          <VerificationDetails verification={verification} />
+          <VerificationDetails verification={verification} onExpired={refreshVerification} />
         </div>
       ) : verification && verification.status === 'rejected' && !showForm ? (
         <div className="text-xs space-y-3">
@@ -230,7 +232,7 @@ export function OrganizationVerificationSection({ organization }) {
               {verification.rejection_reason && <p className="text-red-700 mt-0.5">{verification.rejection_reason}</p>}
             </div>
           </div>
-          <VerificationDetails verification={verification} />
+          <VerificationDetails verification={verification} onExpired={refreshVerification} />
         </div>
       ) : null}
 

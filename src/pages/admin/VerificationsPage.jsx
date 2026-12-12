@@ -62,7 +62,7 @@ export function VerificationsPage() {
 
   const queryParams = { status: filter === 'all' ? undefined : filter, page, page_size: limit }
   const { data: indivData, isLoading: indivLoading, refetch: refreshIndividual } = useAdminVerifications(queryParams, { enabled: type === 'individual' })
-  const { data: orgData, isLoading: orgLoading } = useAdminOrganizationVerifications(queryParams, { enabled: type === 'organization' })
+  const { data: orgData, isLoading: orgLoading, refetch: refreshOrg } = useAdminOrganizationVerifications(queryParams, { enabled: type === 'organization' })
   const { data: changeData, isLoading: changeLoading } = useAdminOrganizationChangeRequests(queryParams, { enabled: type === 'change_request' })
   const reviewVerification = useReviewVerification()
   const reviewOrgVerification = useReviewOrganizationVerification()
@@ -266,9 +266,10 @@ export function VerificationsPage() {
                       onClick={() => setZoomedPhoto({ src, alt: label })}
                       className="relative block w-full group"
                     >
-                      <img
+                      <VerificationImage
                         src={src}
                         alt={label}
+                        onExpired={refreshOrg}
                         className="w-full max-h-[28rem] rounded-lg border object-contain bg-muted"
                       />
                       <span className="absolute inset-0 rounded-lg bg-black/0 group-hover:bg-black/30 transition-colors flex items-center justify-center">

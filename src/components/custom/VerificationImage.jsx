@@ -15,7 +15,7 @@ export function VerificationImage({ src, alt, className, onExpired }) {
       <div className="flex flex-col items-center justify-center gap-1 p-4 text-center text-xs text-muted-foreground bg-muted min-h-24" role="status">
         <span>This photo link has expired.</span>
         {onExpired && (
-          <button type="button" onClick={(e) => { e.stopPropagation(); onExpired() }} className="font-semibold underline">
+          <button type="button" onClick={(e) => { e.preventDefault(); e.stopPropagation(); onExpired() }} className="font-semibold underline">
             Reload
           </button>
         )}
