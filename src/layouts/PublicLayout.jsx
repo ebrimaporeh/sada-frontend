@@ -14,7 +14,7 @@ export function PublicLayout() {
   const navLinks = [
     { label: 'Campaigns', to: ROUTES.CAMPAIGNS },
     { label: 'Fundraisers', to: ROUTES.FUNDRAISERS },
-    { label: 'Zakat', to: ROUTES.ZAKAT },
+    // { label: 'Zakat', to: ROUTES.ZAKAT },
     { label: 'How It Works', to: '/#how-it-works' },
     { label: 'About', to: ROUTES.ABOUT },
   ]
