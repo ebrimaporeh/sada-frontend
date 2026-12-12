@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { ShieldCheck, Upload, AlertCircle, Clock, CheckCircle2, XCircle, X, Image as ImageIcon, ZoomIn } from 'lucide-react'
 import { useMe } from '@/hooks/useAuth'
 import { useMyVerification, useSubmitVerification } from '@/hooks/useUsers'
+import { VerificationImage } from '@/components/custom/VerificationImage'
 import { formatDate } from '@/utils/formatters'
 import { ImageZoomModal } from '@/components/custom/ImageZoomModal'
 import { Select } from '@/components/custom/Select'
@@ -82,7 +83,7 @@ function FilePicker({ label, file, onChange, required }) {
   )
 }
 
-function SubmittedPhotos({ verification }) {
+function SubmittedPhotos({ verification, onExpired }) {
   const [zoomedPhoto, setZoomedPhoto] = useState(null)
 
   const photos = [
@@ -103,10 +104,11 @@ function SubmittedPhotos({ verification }) {
             className="block group text-left"
           >
             <div className="relative rounded-lg overflow-hidden border bg-muted">
-              <img
+              <VerificationImage
                 src={p.url}
                 alt={`${p.label} of submitted ID`}
                 className="w-full h-40 object-contain"
+                onExpired={onExpired}
               />
               <span className="absolute inset-0 bg-black/0 group-hover:bg-black/30 transition-colors flex items-center justify-center">
                 <ZoomIn className="w-5 h-5 text-white opacity-0 group-hover:opacity-100 transition-opacity" />
@@ -129,7 +131,7 @@ function SubmittedPhotos({ verification }) {
   )
 }
 
-function VerificationDetails({ verification }) {
+function VerificationDetails({ verification, onExpired }) {
   if (!verification) return null
 
   return (
@@ -144,7 +146,7 @@ function VerificationDetails({ verification }) {
           <p className="text-sm font-medium">{verification.id_number || '-'}</p>
         </div>
       </div>
-      <SubmittedPhotos verification={verification} />
+      <SubmittedPhotos verification={verification} onExpired={onExpired} />
     </div>
   )
 }
@@ -186,7 +188,7 @@ function VerifiedAccountInfo({ user }) {
 
 export function IdentityVerificationSection() {
   const { data: user } = useMe()
-  const { data: verification, isLoading } = useMyVerification()
+  const { data: verification, isLoading, refetch: refreshVerification } = useMyVerification()
   const submitVerification = useSubmitVerification()
 
   const [idType, setIdType] = useState('national_id')
@@ -250,7 +252,7 @@ export function IdentityVerificationSection() {
           <p className="text-xs text-muted-foreground">
             Your identity was verified{verification?.reviewed_at ? ` on ${formatDate(verification.reviewed_at)}` : ''}.
           </p>
-          {verification ? <VerificationDetails verification={verification} /> : <VerifiedAccountInfo user={user} />}
+          {verification ? <VerificationDetails verification={verification} onExpired={refreshVerification} /> : <VerifiedAccountInfo user={user} />}
         </div>
       ) : verification && verification.status === 'pending' ? (
         <div className="text-xs text-muted-foreground border rounded-lg p-3 bg-muted/30 space-y-3">
@@ -258,7 +260,7 @@ export function IdentityVerificationSection() {
             <p>Submitted {formatDate(verification.created_at)} - {ID_TYPES.find((t) => t.value === verification.id_type)?.label}.</p>
             <p>We'll email you once it's been reviewed.</p>
           </div>
-          <VerificationDetails verification={verification} />
+          <VerificationDetails verification={verification} onExpired={refreshVerification} />
         </div>
       ) : verification && verification.status === 'rejected' && !showForm ? (
         <div className="text-xs space-y-3">
@@ -269,7 +271,7 @@ export function IdentityVerificationSection() {
               {verification.rejection_reason && <p className="text-red-700 mt-0.5">{verification.rejection_reason}</p>}
             </div>
           </div>
-          <VerificationDetails verification={verification} />
+          <VerificationDetails verification={verification} onExpired={refreshVerification} />
         </div>
       ) : null}
 

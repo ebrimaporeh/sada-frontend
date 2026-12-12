@@ -4,6 +4,7 @@ import { PageHeader } from '@/components/custom/PageHeader'
 import { Sheet } from '@/components/custom/Sheet'
 import { AdminPagination } from '@/components/custom/AdminPagination'
 import { ImageZoomModal } from '@/components/custom/ImageZoomModal'
+import { VerificationImage } from '@/components/custom/VerificationImage'
 import {
   useAdminVerifications, useReviewVerification,
   useAdminOrganizationVerifications, useReviewOrganizationVerification,
@@ -49,7 +50,7 @@ export function VerificationsPage() {
   const [type, setType] = useState('individual') // individual | organization | change_request
   const [filter, setFilter] = useState('pending')
   const [page, setPage] = useState(1)
-  const [selected, setSelected] = useState(null)
+  const [selectedSnapshot, setSelected] = useState(null)
   const [isSheetOpen, setIsSheetOpen] = useState(false)
   const [reason, setReason] = useState('')
   const [zoomedPhoto, setZoomedPhoto] = useState(null)
@@ -60,7 +61,7 @@ export function VerificationsPage() {
   }, [filter, type])
 
   const queryParams = { status: filter === 'all' ? undefined : filter, page, page_size: limit }
-  const { data: indivData, isLoading: indivLoading } = useAdminVerifications(queryParams, { enabled: type === 'individual' })
+  const { data: indivData, isLoading: indivLoading, refetch: refreshIndividual } = useAdminVerifications(queryParams, { enabled: type === 'individual' })
   const { data: orgData, isLoading: orgLoading } = useAdminOrganizationVerifications(queryParams, { enabled: type === 'organization' })
   const { data: changeData, isLoading: changeLoading } = useAdminOrganizationChangeRequests(queryParams, { enabled: type === 'change_request' })
   const reviewVerification = useReviewVerification()
@@ -76,6 +77,10 @@ export function VerificationsPage() {
   const reviewMutation = isChangeRequest ? reviewChangeRequest : isOrg ? reviewOrgVerification : reviewVerification
 
   const requests = data?.results || []
+  // The open sheet follows the list as it refetches, so the presigned photo
+  // URLs it shows are re-signed every few minutes instead of expiring under a
+  // reviewer who has it open. Falls back to the clicked/reviewed snapshot.
+  const selected = selectedSnapshot ? (requests.find((r) => r.id === selectedSnapshot.id) ?? selectedSnapshot) : null
   const totalPages = data?.total_pages || 1
   const totalCount = data?.count || 0
 
@@ -288,20 +293,27 @@ export function VerificationsPage() {
 
                 <div className="space-y-2">
                   <p className="text-xs text-muted-foreground">Front Photo</p>
+                  {selected.id_photo_front ? (
                   <button
                     type="button"
                     onClick={() => setZoomedPhoto({ src: selected.id_photo_front, alt: 'ID front' })}
                     className="relative block w-full group"
                   >
-                    <img
+                    <VerificationImage
                       src={selected.id_photo_front}
                       alt="ID front"
+                      onExpired={refreshIndividual}
                       className="w-full max-h-[28rem] rounded-lg border object-contain bg-muted"
                     />
                     <span className="absolute inset-0 rounded-lg bg-black/0 group-hover:bg-black/30 transition-colors flex items-center justify-center">
                       <ZoomIn className="w-6 h-6 text-white opacity-0 group-hover:opacity-100 transition-opacity" />
                     </span>
                   </button>
+                  ) : (
+                    <p className="text-xs text-muted-foreground border rounded-lg p-3">
+                      The ID photos were deleted 90 days after this request was reviewed.
+                    </p>
+                  )}
                 </div>
                 {selected.id_photo_back && (
                   <div className="space-y-2">
@@ -311,9 +323,10 @@ export function VerificationsPage() {
                       onClick={() => setZoomedPhoto({ src: selected.id_photo_back, alt: 'ID back' })}
                       className="relative block w-full group"
                     >
-                      <img
+                      <VerificationImage
                         src={selected.id_photo_back}
                         alt="ID back"
+                        onExpired={refreshIndividual}
                         className="w-full max-h-[28rem] rounded-lg border object-contain bg-muted"
                       />
                       <span className="absolute inset-0 rounded-lg bg-black/0 group-hover:bg-black/30 transition-colors flex items-center justify-center">

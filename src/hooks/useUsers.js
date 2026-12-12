@@ -1,6 +1,15 @@
 import { useQuery, useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { queryKeys } from '@/api/queryKeys'
 import { userApi } from '@/api/userApi'
+import { QUERY_STALE_TIME } from '@/constants'
+
+// ID photos arrive as presigned URLs that expire after 5 minutes (private
+// bucket), so these queries must never serve a copy older than that: short
+// staleTime, and a background refetch every 4 minutes while a page is open.
+const PRESIGNED_URL_REFRESH = {
+  staleTime: QUERY_STALE_TIME.SHORT,
+  refetchInterval: 4 * 60 * 1000,
+}
 
 export function useUsers(params = {}, options = {}) {
   return useQuery({
@@ -140,6 +149,7 @@ export function useMyVerification() {
   return useQuery({
     queryKey: queryKeys.verification.mine(),
     queryFn: () => userApi.getMyVerification().then((r) => r.data.verification),
+    ...PRESIGNED_URL_REFRESH,
   })
 }
 
@@ -159,6 +169,7 @@ export function useAdminVerifications(params = {}, { enabled = true } = {}) {
     queryFn: () => userApi.getVerifications(params),
     enabled,
     refetchOnMount: 'always',
+    ...PRESIGNED_URL_REFRESH,
   })
 }
 
@@ -168,6 +179,7 @@ export function useUserVerification(userId, { enabled = true } = {}) {
     queryFn: () => userApi.getVerifications({ user_id: userId, page_size: 1 }),
     select: (res) => res?.results?.[0] ?? null,
     enabled: enabled && Boolean(userId),
+    ...PRESIGNED_URL_REFRESH,
   })
 }
 

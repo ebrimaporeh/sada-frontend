@@ -215,7 +215,7 @@ export function OverviewTab({ user }) {
   const roleName = Object.entries(ROLES).find(([, val]) => val === user.role)?.[0]?.toLowerCase().replace('_', ' ')
   const regionLabel = GAMBIA_REGIONS.find((r) => r.value === user.region)?.label || user.region
 
-  const { data: verification } = useUserVerification(user.id)
+  const { data: verification, refetch: refreshVerification } = useUserVerification(user.id)
 
   return (
     <div className="space-y-6">
@@ -254,7 +254,7 @@ export function OverviewTab({ user }) {
                 {verification.rejection_reason}
               </p>
             )}
-            <IdPhotos front={verification.id_photo_front} back={verification.id_photo_back} />
+            <IdPhotos front={verification.id_photo_front} back={verification.id_photo_back} onExpired={refreshVerification} />
           </div>
         ) : (
           <p className="text-sm text-muted-foreground border-t pt-4">No ID has been submitted for review yet.</p>
