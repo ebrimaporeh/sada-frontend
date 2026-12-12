@@ -3,8 +3,7 @@ import { apiClient } from './client'
 export const authApi = {
   register: (data) => apiClient.post('/auth/register/', data).then((r) => r.data),
   login: (data) => apiClient.post('/auth/login/', data).then((r) => r.data),
-  logout: (refresh) => apiClient.post('/auth/logout/', { refresh }).then((r) => r.data),
-  refresh: (refresh) => apiClient.post('/auth/refresh/', { refresh }).then((r) => r.data),
+  logout: () => apiClient.post('/auth/logout/', {}).then((r) => r.data),
   changePassword: (data) => apiClient.post('/auth/change-password/', data).then((r) => r.data),
   setPassword: (data) => apiClient.post('/auth/set-password/', data).then((r) => r.data),
   // Emails the signed-in account a one-time code (purpose: 'payout' | 'payout_destination').
