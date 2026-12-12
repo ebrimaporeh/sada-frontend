@@ -77,6 +77,18 @@ export function useAdminOwnerPayouts(ownerId) {
   })
 }
 
+// Why this campaign can't pay out right now (status, an admin hold, owner or
+// organization not yet verified). The server re-checks all of it on submit;
+// this is only so the withdrawal screen can say so before the form is filled in.
+export function usePayoutEligibility(campaignId, { enabled = true } = {}) {
+  return useQuery({
+    queryKey: queryKeys.payments.payoutEligibility(campaignId),
+    queryFn: () => paymentApi.getPayoutEligibility(campaignId),
+    select: (res) => res?.data ?? { can_withdraw: true, reasons: [], verification_target: null },
+    enabled: Boolean(campaignId) && enabled,
+  })
+}
+
 export function useRequestPayout() {
   const queryClient = useQueryClient()
   return useMutation({
@@ -84,6 +96,7 @@ export function useRequestPayout() {
     onSuccess: (_, { slug }) => {
       if (slug) queryClient.invalidateQueries({ queryKey: queryKeys.payments.payouts(slug) })
       queryClient.invalidateQueries({ queryKey: queryKeys.campaigns.mine() })
+      queryClient.invalidateQueries({ queryKey: ['payments', 'payout-eligibility'] })
     },
   })
 }

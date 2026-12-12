@@ -15,6 +15,7 @@ export const STATUS_BADGE = {
   [CAMPAIGN_STATUS.COMPLETED]: 'bg-blue-100 text-blue-700 border-blue-200',
   [CAMPAIGN_STATUS.PENDING]: 'bg-amber-100 text-amber-700 border-amber-200',
   [CAMPAIGN_STATUS.SUSPENDED]: 'bg-orange-100 text-orange-700 border-orange-200',
+  [CAMPAIGN_STATUS.PAUSED]: 'bg-sky-100 text-sky-700 border-sky-200',
   [CAMPAIGN_STATUS.REJECTED]: 'bg-red-100 text-red-700 border-red-200',
   [CAMPAIGN_STATUS.DRAFT]: 'bg-gray-100 text-gray-600 border-gray-200',
 }

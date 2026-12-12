@@ -143,10 +143,11 @@ export function EditTab({ campaign }) {
   const updateCampaign = useUpdateMyCampaign()
   const togglePause = useTogglePauseCampaign()
   const [pauseError, setPauseError] = useState('')
-  const isPaused = campaign.status === CAMPAIGN_STATUS.SUSPENDED
+  const isPaused = campaign.status === CAMPAIGN_STATUS.PAUSED
+  const isSuspended = campaign.status === CAMPAIGN_STATUS.SUSPENDED
   const canPauseResume = useCampaignPermission(campaign, OrganizationPermission.PAUSE_RESUME_CAMPAIGN)
   const canTogglePause = canPauseResume &&
-    (campaign.status === CAMPAIGN_STATUS.ACTIVE || campaign.status === CAMPAIGN_STATUS.SUSPENDED)
+    (campaign.status === CAMPAIGN_STATUS.ACTIVE || campaign.status === CAMPAIGN_STATUS.PAUSED)
 
   function handleTogglePause() {
     setPauseError('')
@@ -347,6 +348,18 @@ export function EditTab({ campaign }) {
           ) : 'Save Changes'}
         </button>
       </div>
+
+      {/* Suspension is an admin decision -- there is deliberately no resume
+          button here, and the server refuses it too. */}
+      {isSuspended && canPauseResume && (
+        <div className="border border-red-200 bg-red-50 text-red-800 rounded-2xl p-5 space-y-1.5">
+          <h3 className="font-semibold">Campaign suspended</h3>
+          <p className="text-sm">
+            This campaign was suspended by an administrator, so it can't be resumed from here.
+            {campaign.rejection_reason ? ` Reason: ${campaign.rejection_reason}` : ''} Contact support if you think this is a mistake.
+          </p>
+        </div>
+      )}
 
       {canTogglePause && (
         <div className="border rounded-2xl bg-card p-5 space-y-3">

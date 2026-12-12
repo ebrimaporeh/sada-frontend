@@ -24,6 +24,7 @@ const STATUS_COLORS = {
   [CAMPAIGN_STATUS.COMPLETED]: 'bg-blue-100 text-blue-700',
   [CAMPAIGN_STATUS.REJECTED]: 'bg-red-100 text-red-700',
   [CAMPAIGN_STATUS.SUSPENDED]: 'bg-orange-100 text-orange-700',
+  [CAMPAIGN_STATUS.PAUSED]: 'bg-sky-100 text-sky-700',
   approved: 'bg-teal-100 text-teal-700',
 }
 
@@ -58,7 +59,7 @@ export function CampaignsPage() {
   const totalCount = data?.count ?? 0
   const { mutateAsync: doAction } = useAdminCampaignAction()
 
-  const statuses = ['all', CAMPAIGN_STATUS.ACTIVE, CAMPAIGN_STATUS.PENDING, CAMPAIGN_STATUS.COMPLETED, CAMPAIGN_STATUS.REJECTED, CAMPAIGN_STATUS.SUSPENDED]
+  const statuses = ['all', CAMPAIGN_STATUS.ACTIVE, CAMPAIGN_STATUS.PENDING, CAMPAIGN_STATUS.COMPLETED, CAMPAIGN_STATUS.REJECTED, CAMPAIGN_STATUS.PAUSED, CAMPAIGN_STATUS.SUSPENDED]
 
   async function handleAction(campaign, action) {
     setActioningId(campaign.id)

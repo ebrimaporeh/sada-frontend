@@ -155,6 +155,8 @@ export const CAMPAIGN_STATUS = {
   PENDING: 'pending',
   APPROVED: 'approved',
   ACTIVE: 'active',
+  // Owner pause (they can resume). SUSPENDED is an admin action only an admin can lift.
+  PAUSED: 'paused',
   COMPLETED: 'completed',
   EXPIRED: 'expired',
   REJECTED: 'rejected',

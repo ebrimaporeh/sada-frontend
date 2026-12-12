@@ -16,6 +16,9 @@ export const paymentApi = {
   getAdminOwnerPayouts: (ownerId) =>
     apiClient.get(`/payments/admin/fundraiser/${ownerId}/payouts/`).then((r) => r.data),
 
+  getPayoutEligibility: (campaignId) =>
+    apiClient.get(`/payments/campaigns/${campaignId}/payout-eligibility/`).then((r) => r.data),
+
   previewPayoutFee: (params) =>
     apiClient.get('/payments/payouts/fee-preview/', { params }).then((r) => r.data),
 

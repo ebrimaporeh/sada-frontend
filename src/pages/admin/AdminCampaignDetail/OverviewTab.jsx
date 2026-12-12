@@ -119,6 +119,14 @@ export function OverviewTab({ campaign }) {
         </div>
       )}
 
+      {campaign.payout_hold && (
+        <SectionCard title="Payouts On Hold">
+          <p className="text-sm text-muted-foreground">
+            {campaign.payout_hold_reason || 'No reason was recorded.'}
+          </p>
+        </SectionCard>
+      )}
+
       {/* Status change and suspension actions live in the page header, next
           to the status badge -- this is read-only context about the current
           suspension, if any. */}

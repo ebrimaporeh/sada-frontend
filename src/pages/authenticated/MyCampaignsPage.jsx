@@ -14,6 +14,7 @@ const STATUS_COLORS = {
   [CAMPAIGN_STATUS.COMPLETED]: 'bg-blue-100 text-blue-700',
   [CAMPAIGN_STATUS.REJECTED]: 'bg-red-100 text-red-700',
   [CAMPAIGN_STATUS.SUSPENDED]: 'bg-orange-100 text-orange-700',
+  [CAMPAIGN_STATUS.PAUSED]: 'bg-sky-100 text-sky-700',
 }
 
 function CampaignCard({ campaign }) {

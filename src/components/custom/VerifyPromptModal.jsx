@@ -4,7 +4,13 @@ import { ROUTES } from '@/constants'
 import { useKeyboardShortcut } from '@/hooks/useKeyboardShortcut'
 import { KeyHint } from './KeyHint'
 
-export function VerifyPromptModal({ isOpen, onClose }) {
+const DEFAULT_TITLE = 'Verify your identity first?'
+const DEFAULT_DESCRIPTION =
+  'Verified campaign owners get a blue verified badge donors can see - it builds trust and helps your campaign raise more.'
+
+// `title`/`description` let a caller explain why verification is needed right
+// now (e.g. the withdrawal screen), without a second near-identical modal.
+export function VerifyPromptModal({ isOpen, onClose, title = DEFAULT_TITLE, description = DEFAULT_DESCRIPTION }) {
   const navigate = useNavigate()
 
   function goVerify() {
@@ -27,10 +33,8 @@ export function VerifyPromptModal({ isOpen, onClose }) {
             <ShieldCheck className="w-5 h-5" />
           </div>
           <div className="flex-1 min-w-0 pt-1">
-            <h2 className="font-bold text-base">Verify your identity first?</h2>
-            <p className="text-sm text-muted-foreground mt-1">
-              Verified campaign owners get a blue verified badge donors can see - it builds trust and helps your campaign raise more.
-            </p>
+            <h2 className="font-bold text-base">{title}</h2>
+            <p className="text-sm text-muted-foreground mt-1">{description}</p>
           </div>
           <button onClick={onClose} className="p-1 rounded-lg hover:bg-accent transition-colors flex-shrink-0">
             <X className="w-4 h-4" />

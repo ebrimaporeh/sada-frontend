@@ -1,7 +1,8 @@
 import { useState, useEffect, useRef } from 'react'
 import { Link } from '@tanstack/react-router'
-import { Banknote, Smartphone, CheckCircle2, AlertCircle, Lock, ChevronDown, ChevronUp, Settings, Loader2 } from 'lucide-react'
-import { useRequestPayout, usePlatformSettings, usePayoutFeePreview, usePayoutMethods } from '@/hooks/usePayments'
+import { Banknote, Smartphone, CheckCircle2, AlertCircle, Lock, ChevronDown, ChevronUp, Settings, Loader2, ShieldAlert } from 'lucide-react'
+import { useRequestPayout, usePlatformSettings, usePayoutFeePreview, usePayoutMethods, usePayoutEligibility } from '@/hooks/usePayments'
+import { VerifyPromptModal } from '@/components/custom/VerifyPromptModal'
 import { useMe } from '@/hooks/useAuth'
 import { PAYMENT_METHODS } from '@/constants'
 import { formatGMD, formatDateTime } from '@/utils/formatters'
@@ -10,6 +11,13 @@ import { cn } from '@/utils/cn'
 export function WithdrawTab({ campaign, payouts, availableBalance, totalPaidOut }) {
   const { data: me } = useMe()
   const requestPayout = useRequestPayout()
+  const { data: eligibility } = usePayoutEligibility(campaign.id)
+  const [showVerify, setShowVerify] = useState(false)
+  // Only shown once the server has said no -- while it loads, or if the check
+  // itself fails, the form stays usable and request_payout enforces the same rules.
+  const blocked = eligibility && !eligibility.can_withdraw
+  const needsVerification = eligibility?.reasons?.some((r) => r.code === 'verification_required')
+  const verifyForOrganization = eligibility?.verification_target === 'organization'
   const { data: platformSettings } = usePlatformSettings()
   const feePercent = Number(platformSettings?.platform_fee_percent ?? 1)
   // Which networks payouts can actually go to right now, per the backend -
@@ -168,6 +176,27 @@ export function WithdrawTab({ campaign, payouts, availableBalance, totalPaidOut 
           <Banknote className="w-10 h-10 mx-auto text-muted-foreground" />
           <p className="font-semibold">No funds available</p>
           <p className="text-sm text-muted-foreground">All raised funds have been withdrawn.</p>
+        </div>
+      ) : blocked ? (
+        <div className="border border-amber-200 bg-amber-50 text-amber-900 rounded-2xl p-6 space-y-3" role="alert">
+          <div className="flex items-start gap-3">
+            <ShieldAlert className="w-5 h-5 flex-shrink-0 mt-0.5" />
+            <div className="space-y-1.5">
+              <p className="font-semibold">You can't withdraw from this campaign yet</p>
+              <ul className="text-sm space-y-1 list-disc pl-4">
+                {eligibility.reasons.map((r) => <li key={r.code}>{r.message}</li>)}
+              </ul>
+            </div>
+          </div>
+          {needsVerification && (
+            <button
+              type="button"
+              onClick={() => setShowVerify(true)}
+              className="inline-flex items-center gap-2 bg-primary text-primary-foreground font-semibold px-4 py-2 rounded-xl hover:bg-primary/90 transition-colors text-sm"
+            >
+              {verifyForOrganization ? 'Verify organization' : 'Verify identity'}
+            </button>
+          )}
         </div>
       ) : step === 'form' ? (
         <div className="grid lg:grid-cols-2 gap-6">
@@ -482,6 +511,15 @@ export function WithdrawTab({ campaign, payouts, availableBalance, totalPaidOut 
           </div>
         </div>
       )}
+
+      <VerifyPromptModal
+        isOpen={showVerify}
+        onClose={() => setShowVerify(false)}
+        title={verifyForOrganization ? 'Verify your organization to withdraw' : 'Verify your identity to withdraw'}
+        description={verifyForOrganization
+          ? "Withdrawals from organization campaigns need the organization's verification to be approved. Open the organization's Verification page to submit or check it."
+          : 'Withdrawals need an approved ID verification. It takes a few minutes to submit and is reviewed by our team.'}
+      />
     </div>
   )
 }

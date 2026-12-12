@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Ban, Loader2, RefreshCw, X } from 'lucide-react'
+import { Ban, Loader2, RefreshCw, X, RotateCcw, Lock, Unlock } from 'lucide-react'
 import { useAdminChangeCampaignStatus, useAdminCampaignAction } from '@/hooks/useCampaigns'
 import { Select } from '@/components/custom/Select'
 import { ConfirmModal } from '@/components/custom/ConfirmModal'
@@ -13,6 +13,7 @@ const STATUS_OPTIONS = [
   { value: 'draft', label: 'Draft' },
   { value: 'pending', label: 'Pending Review' },
   { value: 'active', label: 'Active' },
+  { value: 'paused', label: 'Paused' },
   { value: 'completed', label: 'Completed' },
   { value: 'rejected', label: 'Rejected' },
 ]
@@ -152,7 +153,7 @@ function SuspendModal({ campaign, onClose, onRefetch }) {
         onClose={() => setIsConfirmOpen(false)}
         onConfirm={handleConfirm}
         title={`Suspend "${campaign.title}"?`}
-        description="The campaign is immediately taken offline and the owner is emailed the reason above. This can be reversed later via Change Status."
+        description="The campaign is immediately taken offline and the owner is emailed the reason above. The owner cannot lift it themselves; you can reinstate it later with Unsuspend."
         confirmLabel="Suspend"
         isLoading={suspendMutation.isPending}
         errorMessage={suspendMutation.isError ? suspendMutation.error?.response?.data?.message || 'Failed to suspend campaign.' : null}
@@ -161,9 +162,65 @@ function SuspendModal({ campaign, onClose, onRefetch }) {
   )
 }
 
+// Unsuspend, hold payouts and release payouts are all one POST to the same
+// admin action endpoint (each is audited server-side); only the hold takes a reason.
+function HoldPayoutsModal({ campaign, onClose, onRefetch }) {
+  const [reason, setReason] = useState('')
+  const holdMutation = useAdminCampaignAction()
+
+  function handleConfirm() {
+    holdMutation.mutate(
+      { id: campaign.id, action: 'hold_payouts', reason },
+      { onSuccess: () => { onRefetch?.(); onClose() } },
+    )
+  }
+
+  return (
+    <ModalShell title="Hold Payouts" onClose={onClose}>
+      <p className="text-sm text-muted-foreground">
+        The campaign keeps taking donations, but the owner can't withdraw until you release the hold.
+        The reason is staff-only and is never shown to the owner.
+      </p>
+      <textarea
+        value={reason}
+        onChange={(e) => setReason(e.target.value)}
+        placeholder="Why are payouts being held?"
+        className="w-full px-3 py-2 border rounded-lg text-sm focus:outline-hidden focus:ring-2 focus:ring-ring bg-background resize-none"
+        rows="3"
+      />
+      {holdMutation.isError && (
+        <p className="text-xs text-destructive">{holdMutation.error?.response?.data?.message || 'Failed to hold payouts.'}</p>
+      )}
+      <div className="flex gap-2 pt-1">
+        <button onClick={onClose} className="flex-1 px-4 py-2 rounded-lg border hover:bg-accent transition-colors text-sm font-medium">
+          Cancel
+        </button>
+        <button
+          onClick={handleConfirm}
+          disabled={!reason.trim() || holdMutation.isPending}
+          className="flex-1 px-4 py-2 rounded-lg bg-destructive text-destructive-foreground hover:bg-destructive/90 transition-colors text-sm font-medium disabled:opacity-50"
+        >
+          {holdMutation.isPending ? 'Holding…' : 'Hold Payouts'}
+        </button>
+      </div>
+    </ModalShell>
+  )
+}
+
 export function StatusActions({ campaign, onRefetch }) {
-  const [openModal, setOpenModal] = useState(null) // null | 'status' | 'suspend'
+  const [openModal, setOpenModal] = useState(null) // null | 'status' | 'suspend' | 'unsuspend' | 'hold' | 'release'
   const isSuspended = campaign.status === CAMPAIGN_STATUS.SUSPENDED
+  const actionMutation = useAdminCampaignAction()
+
+  function runAction(action) {
+    actionMutation.mutate(
+      { id: campaign.id, action },
+      { onSuccess: () => { onRefetch?.(); setOpenModal(null) } },
+    )
+  }
+  const actionError = actionMutation.isError
+    ? actionMutation.error?.response?.data?.message || 'That action failed.'
+    : null
 
   return (
     <>
@@ -173,6 +230,31 @@ export function StatusActions({ campaign, onRefetch }) {
       >
         <RefreshCw className="w-3.5 h-3.5" /> Change Status
       </button>
+
+      {isSuspended && (
+        <button
+          onClick={() => setOpenModal('unsuspend')}
+          className="inline-flex items-center gap-1.5 text-xs border border-green-200 text-green-700 font-medium px-3 py-1.5 rounded-full hover:bg-green-50 transition-colors"
+        >
+          <RotateCcw className="w-3.5 h-3.5" /> Unsuspend
+        </button>
+      )}
+
+      {campaign.payout_hold ? (
+        <button
+          onClick={() => setOpenModal('release')}
+          className="inline-flex items-center gap-1.5 text-xs border border-green-200 text-green-700 font-medium px-3 py-1.5 rounded-full hover:bg-green-50 transition-colors"
+        >
+          <Unlock className="w-3.5 h-3.5" /> Release Payouts
+        </button>
+      ) : (
+        <button
+          onClick={() => setOpenModal('hold')}
+          className="inline-flex items-center gap-1.5 text-xs border font-medium px-3 py-1.5 rounded-full hover:bg-accent transition-colors"
+        >
+          <Lock className="w-3.5 h-3.5" /> Hold Payouts
+        </button>
+      )}
 
       {!isSuspended && (
         <button
@@ -189,6 +271,31 @@ export function StatusActions({ campaign, onRefetch }) {
       {openModal === 'suspend' && (
         <SuspendModal campaign={campaign} onClose={() => setOpenModal(null)} onRefetch={onRefetch} />
       )}
+      {openModal === 'hold' && (
+        <HoldPayoutsModal campaign={campaign} onClose={() => setOpenModal(null)} onRefetch={onRefetch} />
+      )}
+      <ConfirmModal
+        isOpen={openModal === 'unsuspend'}
+        onClose={() => setOpenModal(null)}
+        onConfirm={() => runAction('unsuspend')}
+        title={`Unsuspend "${campaign.title}"?`}
+        description="The campaign goes back to Active and the owner is notified. Payout holds are not affected."
+        confirmLabel="Unsuspend"
+        variant="default"
+        isLoading={actionMutation.isPending}
+        errorMessage={actionError}
+      />
+      <ConfirmModal
+        isOpen={openModal === 'release'}
+        onClose={() => setOpenModal(null)}
+        onConfirm={() => runAction('release_payouts')}
+        title="Release the payout hold?"
+        description={`The owner of "${campaign.title}" will be able to withdraw again, subject to the other payout checks.${campaign.payout_hold_reason ? ` Current hold reason: ${campaign.payout_hold_reason}` : ''}`}
+        confirmLabel="Release"
+        variant="default"
+        isLoading={actionMutation.isPending}
+        errorMessage={actionError}
+      />
     </>
   )
 }
