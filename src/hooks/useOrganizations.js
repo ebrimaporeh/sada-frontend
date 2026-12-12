@@ -149,7 +149,7 @@ export function useSetContactPerson(id) {
 export function useTransferOwnership(id) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (userId) => organizationsApi.transferOwnership(id, userId),
+    mutationFn: ({ userId, password }) => organizationsApi.transferOwnership(id, userId, password),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.organizations.members(id) })
       queryClient.invalidateQueries({ queryKey: queryKeys.organizations.detail(id) })

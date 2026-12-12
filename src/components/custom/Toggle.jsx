@@ -7,9 +7,9 @@ import { cn } from '@/utils/cn'
 // extracted here once a second caller needed the exact same shape.
 // `activeClassName` lets a caller pick what "on" looks like -- CampaignForm
 // keeps its red (urgent = alert), everything else defaults to the brand color.
-export function Toggle({ checked, onChange, label, description, activeClassName = 'bg-primary' }) {
+export function Toggle({ checked, onChange, label, description, activeClassName = 'bg-primary', disabled = false }) {
   return (
-    <label className="flex items-start justify-between gap-4 cursor-pointer border rounded-xl p-4 bg-card">
+    <label className={cn('flex items-start justify-between gap-4 border rounded-xl p-4 bg-card', disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer')}>
       <div className="flex-1 min-w-0">
         <p className="text-sm font-medium">{label}</p>
         {description && <p className="text-xs text-muted-foreground mt-0.5">{description}</p>}
@@ -18,6 +18,7 @@ export function Toggle({ checked, onChange, label, description, activeClassName 
         type="button"
         role="switch"
         aria-checked={checked}
+        disabled={disabled}
         onClick={() => onChange(!checked)}
         className={cn(
           'relative flex-shrink-0 w-10 h-6 rounded-full transition-colors focus:outline-hidden focus:ring-2 focus:ring-ring focus:ring-offset-2',

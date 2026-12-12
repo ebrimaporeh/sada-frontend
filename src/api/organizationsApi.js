@@ -21,8 +21,8 @@ export const organizationsApi = {
       .post(`/organizations/${id}/logo/`, form, { headers: { 'Content-Type': 'multipart/form-data' } })
       .then((r) => r.data)
   },
-  transferOwnership: (id, userId) =>
-    apiClient.post(`/organizations/${id}/transfer-ownership/`, { user_id: userId }).then((r) => r.data),
+  transferOwnership: (id, userId, password) =>
+    apiClient.post(`/organizations/${id}/transfer-ownership/`, { user_id: userId, password }).then((r) => r.data),
 
   // ── Public donation page (/give/<slug>) -- no auth, distinct from every
   // uuid-addressed endpoint above ─────────────────────────────────────────

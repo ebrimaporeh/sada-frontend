@@ -257,6 +257,16 @@ export function useSubmitOrganizationChangeRequest(organizationId) {
   })
 }
 
+export function useCancelOrganizationChangeRequest() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (id) => userApi.cancelOrganizationChangeRequest(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.organizationChangeRequest.mine() })
+    },
+  })
+}
+
 // Reached from the link in the confirmation email (ConfirmRecoveryEmailPage)
 // -- the person confirming may not even be logged in, so this doesn't touch
 // any cached query.

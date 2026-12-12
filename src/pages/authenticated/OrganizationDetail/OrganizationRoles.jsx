@@ -11,7 +11,7 @@ function permissionLabel(value) {
   return ORGANIZATION_PERMISSIONS.find((p) => p.value === value)?.label || value
 }
 
-function RoleCard({ role, organizationId, canManage }) {
+function RoleCard({ role, organizationId, canManage, myMembership }) {
   const isProtected = PROTECTED_ROLE_NAMES.includes(role.name)
   const deleteRole = useDeleteOrganizationRole(organizationId)
   const [editing, setEditing] = useState(false)
@@ -28,6 +28,8 @@ function RoleCard({ role, organizationId, canManage }) {
           </h3>
           {canManage && !isProtected && (
             <div className="flex items-center gap-1">
+              {/* You can't edit the role you hold yourself; the server refuses it too. */}
+              {myMembership?.role_id !== role.id && myMembership?.role !== role.name && (
               <button
                 type="button"
                 onClick={() => setEditing(true)}
@@ -36,6 +38,7 @@ function RoleCard({ role, organizationId, canManage }) {
               >
                 <Pencil className="w-3.5 h-3.5 text-muted-foreground" />
               </button>
+              )}
               <button
                 type="button"
                 onClick={() => setConfirmDelete(true)}
@@ -61,7 +64,7 @@ function RoleCard({ role, organizationId, canManage }) {
       </div>
 
       {editing && (
-        <OrgRoleFormSheet isOpen={editing} onClose={() => setEditing(false)} organizationId={organizationId} role={role} />
+        <OrgRoleFormSheet isOpen={editing} onClose={() => setEditing(false)} organizationId={organizationId} role={role} myMembership={myMembership} />
       )}
       <ConfirmModal
         isOpen={confirmDelete}
@@ -110,12 +113,12 @@ export function OrganizationRoles({ organization }) {
       ) : (
         <div className="grid sm:grid-cols-2 gap-4">
           {roles.map((role) => (
-            <RoleCard key={role.id} role={role} organizationId={organization.id} canManage={canManage} />
+            <RoleCard key={role.id} role={role} organizationId={organization.id} canManage={canManage} myMembership={myMembership} />
           ))}
         </div>
       )}
 
-      <OrgRoleFormSheet isOpen={showCreate} onClose={() => setShowCreate(false)} organizationId={organization.id} role={null} />
+      <OrgRoleFormSheet isOpen={showCreate} onClose={() => setShowCreate(false)} organizationId={organization.id} role={null} myMembership={myMembership} />
     </div>
   )
 }

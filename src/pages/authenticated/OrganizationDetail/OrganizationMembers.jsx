@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { canGrantRole } from '@/features/organizations/grants'
 import { UserPlus, Crown, LogOut, Trash2, Mail, X, RefreshCw, Loader2, UserCheck } from 'lucide-react'
 import { useMe } from '@/hooks/useAuth'
 import {
@@ -24,8 +25,9 @@ function MemberRow({ member, myMembership, roles, organizationId, isSelf }) {
 
   // Owner's role can't be reassigned through this control (must go through
   // Transfer Ownership), and a plain member can't reassign their own role.
-  const canChangeThisRole = canManage && member.role_name !== OWNER_ROLE_NAME
-  const assignableRoles = roles.filter((r) => r.name !== OWNER_ROLE_NAME)
+  const canChangeThisRole = canManage && !isSelf && member.role_name !== OWNER_ROLE_NAME
+  // Only roles the viewer is allowed to hand out (see features/organizations/grants).
+  const assignableRoles = roles.filter((r) => r.name !== OWNER_ROLE_NAME && (r.name === member.role_name || canGrantRole(myMembership, r)))
   const canRemove = (canManage || isSelf) && member.role_name !== OWNER_ROLE_NAME
 
   return (
@@ -160,7 +162,7 @@ export function OrganizationMembers({ organization }) {
 
   const canManage = myMembership?.permissions?.includes(OrganizationPermission.MANAGE_MEMBERS)
   const isOwner = myMembership?.role === OWNER_ROLE_NAME
-  const invitableRoles = roles.filter((r) => r.name !== OWNER_ROLE_NAME)
+  const invitableRoles = roles.filter((r) => r.name !== OWNER_ROLE_NAME && canGrantRole(myMembership, r))
   const transferCandidates = members
     .filter((m) => m.user_id !== me?.id)
     .map((m) => ({ user_id: m.user_id, user_name: m.user_name, user_email: m.user_email, role_name: m.role_name }))

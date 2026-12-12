@@ -4,13 +4,14 @@ import { Sheet } from '@/components/custom/Sheet'
 import { Toggle } from '@/components/custom/Toggle'
 import { useCreateOrganizationRole, useUpdateOrganizationRole } from '@/hooks/useOrganizations'
 import { ORGANIZATION_PERMISSIONS } from '@/constants'
+import { canGrantPermission } from '@/features/organizations/grants'
 
 const EMPTY_SELECTION = new Set()
 
 // `role` is null for "create," or an existing role object for "edit" --
 // Owner/Member are never passed in here (see OrganizationRoles, both are excluded
 // from the editable list entirely, matching the backend's protection).
-export function OrgRoleFormSheet({ isOpen, onClose, organizationId, role }) {
+export function OrgRoleFormSheet({ isOpen, onClose, organizationId, role, myMembership }) {
   const isEdit = Boolean(role)
   const [name, setName] = useState('')
   const [selected, setSelected] = useState(EMPTY_SELECTION)
@@ -30,7 +31,11 @@ export function OrgRoleFormSheet({ isOpen, onClose, organizationId, role }) {
     onClose()
   }
 
+  // A permission the viewer can't grant stays as it is: off on a new role,
+  // and left alone (on or off) on an existing one. The server refuses
+  // anything else, this just doesn't offer it.
   function toggle(key) {
+    if (!canGrantPermission(myMembership, key)) return
     const next = new Set(selected)
     next.has(key) ? next.delete(key) : next.add(key)
     setSelected(next)
@@ -84,7 +89,8 @@ export function OrgRoleFormSheet({ isOpen, onClose, organizationId, role }) {
         <div className="space-y-1.5">
           <label className="text-sm font-medium">Permissions</label>
           <p className="text-xs text-muted-foreground">
-            Pick what members with this role can do for this organization.
+            Pick what members with this role can do for this organization. Only the Owner can grant Manage Members,
+            Manage Organization and Withdraw Funds, and you can't grant anything you don't have yourself.
           </p>
           <div className="border rounded-lg p-4 bg-muted/30 flex flex-wrap gap-x-4 gap-y-2">
             {ORGANIZATION_PERMISSIONS.map((perm) => (
@@ -92,6 +98,7 @@ export function OrgRoleFormSheet({ isOpen, onClose, organizationId, role }) {
                 key={perm.value}
                 compact
                 checked={selected.has(perm.value)}
+                disabled={!canGrantPermission(myMembership, perm.value)}
                 onChange={() => toggle(perm.value)}
                 label={perm.label}
               />

@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { AlertCircle, ArrowRight, Clock, Mail, UserCheck, ImageIcon, Loader2, Building2 } from 'lucide-react'
-import { useMyOrganizationChangeRequests, useSubmitOrganizationChangeRequest } from '@/hooks/useUsers'
+import { useMyOrganizationChangeRequests, useSubmitOrganizationChangeRequest, useCancelOrganizationChangeRequest } from '@/hooks/useUsers'
+import { isOwnerMembership } from '@/features/organizations/grants'
 import {
   useMyOrganizationMembership, useUpdateOrganization, useUploadOrganizationCover, useUploadOrganizationLogo,
 } from '@/hooks/useOrganizations'
@@ -19,7 +20,8 @@ const CHANGEABLE_FIELD_LABELS = {
 
 // Recovery emails skip review entirely -- submitting one sends a
 // confirmation link to the *new* address instead, and the change applies
-// the moment that's clicked. Phone numbers go through a pending
+// the moment that's clicked. Only the Owner can change them (the server
+// enforces it); everyone else sees the value read-only. Phone numbers go through a pending
 // admin-reviewed request. Same component either way; only the copy and
 // pending-state icon differ. Mirrors the pattern this replaced in
 // UserProfile.jsx, just organization-scoped now instead of user-scoped.
@@ -29,6 +31,7 @@ function ChangeableField({ organizationId, fieldName, label, currentValue, pendi
   const [error, setError] = useState('')
   const [justSubmittedTo, setJustSubmittedTo] = useState('')
   const submitChange = useSubmitOrganizationChangeRequest(organizationId)
+  const cancelChange = useCancelOrganizationChangeRequest()
   const isEmailField = type === 'email'
 
   function startEdit() {
@@ -101,6 +104,16 @@ function ChangeableField({ organizationId, fieldName, label, currentValue, pendi
             isEmailField ? (
               <p className="text-xs text-blue-700 bg-blue-50 border border-blue-200 rounded-lg px-2 py-1 mt-1 flex items-center gap-1.5">
                 <Mail className="w-3 h-3 flex-shrink-0" /> Awaiting confirmation from {pendingRequest.proposed_value}
+                {canManage && (
+                  <button
+                    type="button"
+                    onClick={() => cancelChange.mutate(pendingRequest.id)}
+                    disabled={cancelChange.isPending}
+                    className="ml-auto font-medium underline disabled:opacity-50"
+                  >
+                    Cancel
+                  </button>
+                )}
               </p>
             ) : (
               <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2 py-1 mt-1 flex items-center gap-1.5">
@@ -352,6 +365,7 @@ export function OrganizationSettings({ organization }) {
   const { data: changeRequests } = useMyOrganizationChangeRequests()
   const myMembership = useMyOrganizationMembership(organization.id)
   const canManage = myMembership?.permissions?.includes(OrganizationPermission.MANAGE_ORGANIZATION)
+  const isOwner = isOwnerMembership(myMembership)
   const pendingRequestFor = (fieldName) =>
     changeRequests?.find((r) => r.organization_id === organization.id && r.field_name === fieldName && r.status === 'pending')
 
@@ -381,9 +395,10 @@ export function OrganizationSettings({ organization }) {
           <h2 className="font-semibold text-base">Organization Details</h2>
           <p className="text-xs text-muted-foreground mt-1">
             Name and type were set at creation and aren't editable here. Phone number changes need admin approval.
-            Recovery emails are different - changing one sends a confirmation link to the new address, and it takes
-            effect as soon as that link is clicked, with no admin involved. Either way nothing changes until the
-            request resolves.
+            Recovery emails are different - only the Owner can change them. A confirmation link goes to the new
+            address and it takes effect once that link is clicked; the Owner and the current recovery addresses are
+            emailed about the change, and the Owner can cancel it until then. They are contact addresses for
+            withdrawal and security notices, not a way to sign in or reset a password.
           </p>
         </div>
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5 pt-1">
@@ -422,7 +437,7 @@ export function OrganizationSettings({ organization }) {
             currentValue={organization.recovery_email_1}
             pendingRequest={pendingRequestFor('recovery_email_1')}
             type="email"
-            canManage={canManage}
+            canManage={isOwner}
           />
           <ChangeableField
             organizationId={organization.id}
@@ -431,7 +446,7 @@ export function OrganizationSettings({ organization }) {
             currentValue={organization.recovery_email_2}
             pendingRequest={pendingRequestFor('recovery_email_2')}
             type="email"
-            canManage={canManage}
+            canManage={isOwner}
           />
         </div>
       </div>
