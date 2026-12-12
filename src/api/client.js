@@ -2,11 +2,8 @@ import axios from 'axios'
 import { QueryClient } from '@tanstack/react-query'
 import { queryKeys } from './queryKeys'
 import {
-  LEGACY_ACCESS_KEY,
-  LEGACY_REFRESH_KEY,
   SESSION_KEY,
   clearSession,
-  decodeJwtUserId,
   getSessionUserId,
   hasSession,
   setSession,
@@ -86,11 +83,9 @@ apiClient.interceptors.request.use(async (config) => {
 const REFRESH_LOCK = 'dl-refresh'
 const LAST_REFRESH_KEY = 'dl_last_refresh'
 
-// An empty body makes the API read the refresh cookie; a { refresh } body is
-// the bearer-mode path, used only to trade a legacy localStorage token for
-// cookies (see migrateLegacyTokens).
-async function postRefresh(body = {}) {
-  return axios.post(`${BASE_URL}/auth/refresh/`, body, {
+// The API reads the refresh token from the refresh cookie; the body is empty.
+async function postRefresh() {
+  return axios.post(`${BASE_URL}/auth/refresh/`, {}, {
     withCredentials: true,
     headers: { 'X-CSRFToken': await fetchCsrfToken() },
   })
@@ -159,31 +154,6 @@ apiClient.interceptors.response.use(
 function _clearAuthAndRedirect() {
   clearSession()
   window.location.href = '/login'
-}
-
-// ─── Legacy localStorage tokens ─────────────────────────────────────────────
-//
-// Before cookie auth, tokens lived in localStorage. If a browser still has
-// them, trade the refresh token once for cookies (bearer-mode refresh), then
-// delete both keys. Run before the app renders.
-
-export async function migrateLegacyTokens() {
-  const legacyRefresh = localStorage.getItem(LEGACY_REFRESH_KEY)
-  if (!legacyRefresh) {
-    localStorage.removeItem(LEGACY_ACCESS_KEY)
-    return
-  }
-  try {
-    const { data } = await postRefresh({ refresh: legacyRefresh })
-    setSession(decodeJwtUserId(data.access))
-  } catch (err) {
-    const status = err.response?.status
-    // Keep the tokens through a network error/5xx so the next load can retry;
-    // a rejected token is dead and is dropped.
-    if (status !== 400 && status !== 401) return
-  }
-  localStorage.removeItem(LEGACY_ACCESS_KEY)
-  localStorage.removeItem(LEGACY_REFRESH_KEY)
 }
 
 // ─── Cross-tab identity guard ───────────────────────────────────────────────

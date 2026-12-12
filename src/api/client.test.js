@@ -1,10 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import axios from 'axios'
-import { apiClient, migrateLegacyTokens, resetCsrfToken } from './client'
+import { apiClient, resetCsrfToken } from './client'
 import { getSessionUserId, setSession } from './session'
-
-// A JWT-shaped string whose payload decodes to { user_id: 7 }.
-const jwtFor = (id) => `h.${btoa(JSON.stringify({ user_id: id }))}.s`
 
 let calls
 let respond
@@ -138,36 +135,5 @@ describe('CSRF failure', () => {
     await apiClient.post('/a/', {})
     expect(calls[0].headers['X-CSRFToken']).toBe('old')
     expect(calls[1].headers['X-CSRFToken']).toBe('new')
-  })
-})
-
-describe('migrateLegacyTokens', () => {
-  it('exchanges the legacy refresh token once, then deletes both keys', async () => {
-    localStorage.setItem('access_token', 'old-access')
-    localStorage.setItem('refresh_token', 'old-refresh')
-    axios.post.mockResolvedValue({ data: { access: jwtFor(7), refresh: 'new' } })
-    await migrateLegacyTokens()
-    expect(axios.post).toHaveBeenCalledTimes(1)
-    expect(axios.post.mock.calls[0][1]).toEqual({ refresh: 'old-refresh' })
-    expect(localStorage.getItem('access_token')).toBeNull()
-    expect(localStorage.getItem('refresh_token')).toBeNull()
-    expect(getSessionUserId()).toBe('7')
-  })
-
-  it('does nothing when there are no legacy tokens', async () => {
-    await migrateLegacyTokens()
-    expect(axios.post).not.toHaveBeenCalled()
-  })
-
-  it('drops a rejected token but keeps it through a network error', async () => {
-    localStorage.setItem('refresh_token', 'r')
-    axios.post.mockRejectedValue(new Error('Network Error'))
-    await migrateLegacyTokens()
-    expect(localStorage.getItem('refresh_token')).toBe('r')
-
-    axios.post.mockRejectedValue({ response: { status: 401 } })
-    await migrateLegacyTokens()
-    expect(localStorage.getItem('refresh_token')).toBeNull()
-    expect(getSessionUserId()).toBeNull()
   })
 })
