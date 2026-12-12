@@ -89,6 +89,38 @@ export function usePayoutEligibility(campaignId, { enabled = true } = {}) {
   })
 }
 
+export function usePayoutDestinations() {
+  return useQuery({
+    queryKey: queryKeys.payments.payoutDestinations(),
+    queryFn: () => paymentApi.getPayoutDestinations(),
+    select: (res) => res?.data?.destinations ?? [],
+  })
+}
+
+function useDestinationMutation(mutationFn) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.payments.payoutDestinations() }),
+  })
+}
+
+export function useAddPayoutDestination() {
+  return useDestinationMutation((data) => paymentApi.addPayoutDestination(data))
+}
+
+export function useConfirmPayoutDestination() {
+  return useDestinationMutation(({ id, code }) => paymentApi.confirmPayoutDestination(id, code))
+}
+
+export function useResendPayoutDestinationCode() {
+  return useMutation({ mutationFn: (id) => paymentApi.resendPayoutDestinationCode(id) })
+}
+
+export function useRemovePayoutDestination() {
+  return useDestinationMutation((id) => paymentApi.removePayoutDestination(id))
+}
+
 export function useRequestPayout() {
   const queryClient = useQueryClient()
   return useMutation({

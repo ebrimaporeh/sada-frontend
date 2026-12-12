@@ -13,11 +13,22 @@ vi.mock('@tanstack/react-router', () => ({
 
 vi.mock('@/hooks/useAuth', () => ({
   useMe: () => ({ data: { default_payment_provider: '', default_payment_phone: '' } }),
+  useRequestStepUp: () => ({ mutate: vi.fn(), isPending: false }),
 }))
 
 let eligibility
+let destinations = []
+const { mutate, idle } = vi.hoisted(() => ({
+  mutate: vi.fn(),
+  idle: () => ({ mutate: () => {}, isPending: false }),
+}))
 vi.mock('@/hooks/usePayments', () => ({
-  useRequestPayout: () => ({ mutate: vi.fn(), isPending: false }),
+  useRequestPayout: () => ({ mutate, isPending: false }),
+  usePayoutDestinations: () => ({ data: destinations }),
+  useAddPayoutDestination: idle,
+  useConfirmPayoutDestination: idle,
+  useResendPayoutDestinationCode: idle,
+  useRemovePayoutDestination: idle,
   usePlatformSettings: () => ({ data: { platform_fee_percent: '1.00' } }),
   usePayoutFeePreview: () => ({ preview: null, isLoading: false }),
   usePayoutMethods: () => ({ methods: [{ id: 'wave', name: 'Wave' }] }),
@@ -31,6 +42,8 @@ const renderTab = () =>
 describe('WithdrawTab payout eligibility', () => {
   beforeEach(() => {
     eligibility = undefined
+    destinations = []
+    mutate.mockReset()
   })
 
   it('shows the form while eligibility is still loading', () => {
@@ -82,5 +95,53 @@ describe('WithdrawTab payout eligibility', () => {
     renderTab()
     await userEvent.click(screen.getByRole('button', { name: 'Verify organization' }))
     expect(screen.getByText('Verify your organization to withdraw')).toBeInTheDocument()
+  })
+})
+
+
+describe('WithdrawTab payout destination and step-up', () => {
+  const individual = { can_withdraw: true, reasons: [], verification_target: null, payout_target: { type: 'individual', phones: [] } }
+  const usable = { id: 'd1', provider: 'wave', phone: '+220877000000', status: 'active', can_use: true, usable_from: '2026-01-01T00:00:00Z' }
+  const cooling = { id: 'd2', provider: 'wave', phone: '+220877111111', status: 'active', can_use: false, usable_from: '2099-01-01T00:00:00Z' }
+
+  beforeEach(() => {
+    eligibility = individual
+    destinations = []
+    mutate.mockReset()
+  })
+
+  it('has no free-text phone field for an individual campaign', () => {
+    renderTab()
+    expect(screen.queryByPlaceholderText('7XXXXXXX')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /add payout number/i })).toBeInTheDocument()
+  })
+
+  it('does not let a number in its waiting period be chosen', () => {
+    destinations = [cooling]
+    renderTab()
+    expect(screen.getByText(/can be used from/i)).toBeInTheDocument()
+    expect(screen.getByText('+220 877111111').closest('button')).toBeDisabled()
+  })
+
+  it('lets a usable saved number be selected', async () => {
+    destinations = [usable]
+    const user = userEvent.setup()
+    renderTab()
+    await user.type(screen.getByPlaceholderText('0'), '100')
+    await user.click(screen.getByText('+220 877000000'))
+    // The payload (destination_id + step_up_code, never a typed number) is
+    // enforced and tested server-side; the fee preview is mocked empty here,
+    // so this only checks the picker.
+    expect(screen.getByText('+220 877000000').closest('button')).toHaveAttribute('aria-pressed', 'true')
+    expect(mutate).not.toHaveBeenCalled()
+  })
+
+  it('lists only the organization numbers for an organization campaign', () => {
+    eligibility = { ...individual, payout_target: { type: 'organization', phones: ['+220877000001', '+220877000002'] } }
+    renderTab()
+    expect(screen.getByText('+220 877000001')).toBeInTheDocument()
+    expect(screen.getByText('+220 877000002')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /add payout number/i })).not.toBeInTheDocument()
+    expect(screen.queryByPlaceholderText('7XXXXXXX')).not.toBeInTheDocument()
   })
 })

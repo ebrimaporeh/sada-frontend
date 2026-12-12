@@ -70,6 +70,7 @@ export const queryKeys = {
   payments: {
     gateways: () => ['payments', 'gateways'],
     payouts: (slug) => ['payments', 'payouts', slug],
+    payoutDestinations: () => ['payments', 'payout-destinations'],
     payoutEligibility: (campaignId) => ['payments', 'payout-eligibility', campaignId],
     adminCampaignPayouts: (campaignId) => ['payments', 'admin', 'campaign-payouts', campaignId],
     adminOwnerPayouts: (ownerId) => ['payments', 'admin', 'owner-payouts', ownerId],

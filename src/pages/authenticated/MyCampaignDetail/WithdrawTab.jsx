@@ -1,7 +1,8 @@
-import { useState, useEffect, useRef } from 'react'
-import { Link } from '@tanstack/react-router'
-import { Banknote, Smartphone, CheckCircle2, AlertCircle, Lock, ChevronDown, ChevronUp, Settings, Loader2, ShieldAlert } from 'lucide-react'
-import { useRequestPayout, usePlatformSettings, usePayoutFeePreview, usePayoutMethods, usePayoutEligibility } from '@/hooks/usePayments'
+import { useState, useEffect, useMemo } from 'react'
+import { Banknote, Smartphone, CheckCircle2, AlertCircle, Lock, Loader2, ShieldAlert } from 'lucide-react'
+import { useRequestPayout, usePlatformSettings, usePayoutFeePreview, usePayoutMethods, usePayoutEligibility, usePayoutDestinations } from '@/hooks/usePayments'
+import { PayoutDestinationPicker } from './PayoutDestinations'
+import { StepUpCode } from './StepUpCode'
 import { VerifyPromptModal } from '@/components/custom/VerifyPromptModal'
 import { useMe } from '@/hooks/useAuth'
 import { PAYMENT_METHODS } from '@/constants'
@@ -24,46 +25,38 @@ export function WithdrawTab({ campaign, payouts, availableBalance, totalPaidOut 
   // wave-only today, but this stops assuming that instead of hardcoding it.
   const { methods: PAYOUT_METHODS } = usePayoutMethods()
 
+  // Where the money may go is decided by the server, not typed here:
+  // organization campaigns -> one of the organization's own numbers;
+  // individual campaigns -> one of the owner's saved, confirmed, past-the-
+  // 48-hour-wait payout numbers.
+  const isOrg = eligibility?.payout_target?.type === 'organization'
+  const orgPhones = useMemo(() => eligibility?.payout_target?.phones ?? [], [eligibility])
+  const { data: destinations = [] } = usePayoutDestinations()
+
   const [amount, setAmount] = useState('')
   const [provider, setProvider] = useState('')
-  const [phone, setPhone] = useState('')
-  const [useDefault, setUseDefault] = useState(false)
-  const [showAlternate, setShowAlternate] = useState(true)
+  const [destination, setDestination] = useState(null)
+  const [orgPhone, setOrgPhone] = useState('')
+  const [stepUpCode, setStepUpCode] = useState('')
   const [step, setStep] = useState('form') // form | confirm | processing | done
   const [error, setError] = useState('')
   const [failedNotes, setFailedNotes] = useState('')
 
-  // Seed provider/phone from user defaults once when me loads
-  const defaultSeeded = useRef(false)
+  // Organization payouts still pick a network; individuals' network comes
+  // with the saved number.
   useEffect(() => {
-    if (me && !defaultSeeded.current) {
-      defaultSeeded.current = true
-      const dp = me.default_payment_provider || ''
-      const dph = (me.default_payment_phone || '').replace(/^\+220/, '')
-      if (dp && dph) {
-        setProvider(dp)
-        setPhone(dph)
-        setUseDefault(true)
-        setShowAlternate(false)
-      }
-    }
-  }, [me])
-
-  // Fall back to the first backend-enabled payout method if the user has no
-  // saved default - can't hardcode 'wave' since that's a settings decision.
+    if (isOrg && !provider && PAYOUT_METHODS.length > 0) setProvider(PAYOUT_METHODS[0].id)
+  }, [isOrg, provider, PAYOUT_METHODS])
   useEffect(() => {
-    if (!provider && PAYOUT_METHODS.length > 0) {
-      setProvider(PAYOUT_METHODS[0].id)
-    }
-  }, [provider, PAYOUT_METHODS])
+    if (isOrg && !orgPhone && orgPhones.length === 1) setOrgPhone(orgPhones[0])
+  }, [isOrg, orgPhone, orgPhones])
 
   const defaultProvider = me?.default_payment_provider || ''
-  const defaultPhone = (me?.default_payment_phone || '').replace(/^\+220/, '')
-  const hasDefault = Boolean(defaultProvider && defaultPhone)
+  const defaultPhone = me?.default_payment_phone || ''
 
   const numAmount = Number(amount)
-  const activeProvider = useDefault && hasDefault ? defaultProvider : provider
-  const activePhone = useDefault && hasDefault ? defaultPhone : phone
+  const activeProvider = isOrg ? provider : destination?.provider || ''
+  const activePhone = (isOrg ? orgPhone : destination?.phone || '').replace(/^\+220/, '')
   const activeProviderMeta = PAYMENT_METHODS.find((p) => p.id === activeProvider)
 
   const { preview, isLoading: feeLoading } = usePayoutFeePreview(numAmount, activeProvider)
@@ -74,7 +67,7 @@ export function WithdrawTab({ campaign, payouts, availableBalance, totalPaidOut 
   function validate() {
     if (!numAmount || numAmount < 50) { setError('Minimum withdrawal is D 50'); return false }
     if (numAmount > availableBalance) { setError(`Maximum available is ${formatGMD(availableBalance)}`); return false }
-    if (!activePhone.trim() || activePhone.trim().length < 7) { setError('Enter a valid phone number'); return false }
+    if (!activePhone) { setError(isOrg ? 'Choose one of the organization\'s numbers' : 'Choose a saved payout number'); return false }
     if (feeLoading || !preview) { setError('Still calculating fees - please wait a moment.'); return false }
     setError('')
     return true
@@ -86,6 +79,8 @@ export function WithdrawTab({ campaign, payouts, availableBalance, totalPaidOut 
   }
 
   function handleSubmit() {
+    if (stepUpCode.length !== 6) { setError('Enter the 6-digit verification code we emailed you'); return }
+    setError('')
     setFailedNotes('')
     setStep('processing')
     requestPayout.mutate(
@@ -93,11 +88,14 @@ export function WithdrawTab({ campaign, payouts, availableBalance, totalPaidOut 
         campaign_id: campaign.id,
         slug: campaign.slug,
         amount: numAmount,
-        provider: activeProvider,
-        phone: `+220${activePhone.trim()}`,
+        step_up_code: stepUpCode,
+        ...(isOrg
+          ? { provider: activeProvider, phone: `+220${activePhone}` }
+          : { destination_id: destination.id }),
       },
       {
         onSuccess: (res) => {
+          setStepUpCode('') // single-use, spent whatever the outcome
           // The API always returns 201 with a Payout row -- ModemPay
           // rejections (e.g. amount over its transfer limit) surface as a
           // FAILED payout in the response body, not an HTTP error. Without
@@ -113,6 +111,8 @@ export function WithdrawTab({ campaign, payouts, availableBalance, totalPaidOut 
           setStep('done')
         },
         onError: (err) => {
+          // The code is single-use whatever the outcome -- a retry needs a new one.
+          setStepUpCode('')
           setError(err?.response?.data?.message || 'Withdrawal request failed. Please try again.')
           setStep('confirm')
         },
@@ -133,7 +133,7 @@ export function WithdrawTab({ campaign, payouts, availableBalance, totalPaidOut 
           </p>
         </div>
         <button
-          onClick={() => { setStep('form'); setAmount(''); if (!hasDefault) setPhone('') }}
+          onClick={() => { setStep('form'); setAmount('') }}
           className="inline-flex items-center gap-2 bg-primary text-primary-foreground font-semibold px-5 py-2.5 rounded-xl hover:bg-primary/90 transition-colors text-sm"
         >
           Make Another Withdrawal
@@ -271,85 +271,8 @@ export function WithdrawTab({ campaign, payouts, availableBalance, totalPaidOut 
           <div className="border rounded-2xl bg-card p-5 space-y-5">
             <h3 className="font-semibold border-b pb-3">Receive To</h3>
 
-            {hasDefault ? (
-              <div className="space-y-3">
-                {/* Default account card */}
-                <button
-                  type="button"
-                  onClick={() => { setUseDefault(true); setShowAlternate(false) }}
-                  className={cn(
-                    'w-full flex items-center gap-3 p-4 rounded-xl border-2 text-left transition-colors',
-                    useDefault ? 'border-primary bg-primary/5' : 'border-border hover:bg-muted/50',
-                  )}
-                >
-                  <div className={cn('w-10 h-10 rounded-xl flex items-center justify-center text-white text-sm font-bold flex-shrink-0', activeProviderMeta?.color || 'bg-muted')}>
-                    {PAYMENT_METHODS.find((p) => p.id === defaultProvider)?.short}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-semibold">{PAYMENT_METHODS.find((p) => p.id === defaultProvider)?.name}</p>
-                    <p className="text-sm text-muted-foreground">+220 {defaultPhone}</p>
-                  </div>
-                  <div className="flex items-center gap-2 flex-shrink-0">
-                    <span className="text-xs bg-primary/10 text-primary font-semibold px-2 py-0.5 rounded-full">Default</span>
-                    {useDefault && <CheckCircle2 className="w-5 h-5 text-primary" />}
-                  </div>
-                </button>
-
-                {/* Use different account toggle */}
-                <button
-                  type="button"
-                  onClick={() => { setShowAlternate((v) => !v); setUseDefault(showAlternate) }}
-                  className="w-full flex items-center justify-between px-3 py-2 text-sm text-muted-foreground hover:text-foreground transition-colors"
-                >
-                  <span>Use a different account</span>
-                  {showAlternate ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-                </button>
-
-                {showAlternate && (
-                  <div className="space-y-3 pt-1 border-t">
-                    <div className="grid grid-cols-2 gap-2">
-                      {PAYOUT_METHODS.map((p) => (
-                        <button
-                          key={p.id}
-                          type="button"
-                          onClick={() => { setProvider(p.id); setUseDefault(false) }}
-                          className={cn(
-                            'flex items-center gap-2 p-2.5 rounded-xl border text-left transition-colors',
-                            !useDefault && provider === p.id ? 'border-primary bg-primary/5' : 'hover:bg-muted/50',
-                          )}
-                        >
-                          <div className={cn('w-7 h-7 rounded-lg flex items-center justify-center text-white text-xs font-bold flex-shrink-0', p.color)}>
-                            {p.short}
-                          </div>
-                          <p className="text-xs font-semibold">{p.name}</p>
-                          {!useDefault && provider === p.id && <CheckCircle2 className="w-3.5 h-3.5 text-primary ml-auto flex-shrink-0" />}
-                        </button>
-                      ))}
-                    </div>
-                    <div className="relative">
-                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground font-medium">+220</span>
-                      <input
-                        type="tel"
-                        value={phone}
-                        onChange={(e) => { setPhone(e.target.value); setUseDefault(false); setError('') }}
-                        placeholder="7XXXXXXX"
-                        className="w-full pl-14 pr-4 py-2.5 border rounded-xl text-sm bg-background focus:outline-hidden focus:ring-2 focus:ring-ring"
-                      />
-                    </div>
-                  </div>
-                )}
-              </div>
-            ) : (
+            {isOrg ? (
               <div className="space-y-4">
-                <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 flex gap-2 text-xs text-amber-800">
-                  <Settings className="w-4 h-4 flex-shrink-0 mt-0.5" />
-                  <span>
-                    Save a default payment account in{' '}
-                    <Link to="/settings" className="font-semibold underline">Settings → Payment Settings</Link>{' '}
-                    to skip this step next time.
-                  </span>
-                </div>
-
                 <div className="space-y-2">
                   <label className="text-sm font-medium">Network</label>
                   <div className="grid grid-cols-2 gap-2">
@@ -366,31 +289,45 @@ export function WithdrawTab({ campaign, payouts, availableBalance, totalPaidOut 
                         <div className={cn('w-8 h-8 rounded-lg flex items-center justify-center text-white text-xs font-bold flex-shrink-0', p.color)}>
                           {p.short}
                         </div>
-                        <div className="min-w-0">
-                          <p className="text-xs font-semibold">{p.name}</p>
-                        </div>
+                        <p className="text-xs font-semibold">{p.name}</p>
                         {provider === p.id && <CheckCircle2 className="w-4 h-4 text-primary ml-auto flex-shrink-0" />}
                       </button>
                     ))}
                   </div>
                 </div>
-
-                <div className="space-y-1.5">
+                <div className="space-y-2">
                   <label className="text-sm font-medium flex items-center gap-1.5">
-                    <Smartphone className="w-4 h-4" /> Phone number
+                    <Smartphone className="w-4 h-4" /> Organization number
                   </label>
-                  <div className="relative">
-                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground font-medium">+220</span>
-                    <input
-                      type="tel"
-                      value={phone}
-                      onChange={(e) => { setPhone(e.target.value); setError('') }}
-                      placeholder="7XXXXXXX"
-                      className="w-full pl-14 pr-4 py-2.5 border rounded-xl text-sm bg-background focus:outline-hidden focus:ring-2 focus:ring-ring"
-                    />
-                  </div>
+                  {orgPhones.length === 0 ? (
+                    <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-3">
+                      This organization has no phone number on file. Add one in the organization's settings before withdrawing.
+                    </p>
+                  ) : orgPhones.map((n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      onClick={() => { setOrgPhone(n); setError('') }}
+                      className={cn(
+                        'w-full flex items-center justify-between p-3 rounded-xl border-2 text-sm text-left transition-colors',
+                        orgPhone === n ? 'border-primary bg-primary/5' : 'border-border hover:bg-muted/50',
+                      )}
+                    >
+                      <span className="font-medium">{n.replace(/^\+220/, '+220 ')}</span>
+                      {orgPhone === n && <CheckCircle2 className="w-5 h-5 text-primary" />}
+                    </button>
+                  ))}
+                  <p className="text-xs text-muted-foreground">Withdrawals can only go to the organization's registered numbers.</p>
                 </div>
               </div>
+            ) : (
+              <PayoutDestinationPicker
+                destinations={destinations}
+                selectedId={destination?.id}
+                onSelect={(d) => { setDestination(d); setError('') }}
+                defaultProvider={defaultProvider}
+                defaultPhone={defaultPhone}
+              />
             )}
 
             {error && (
@@ -428,6 +365,8 @@ export function WithdrawTab({ campaign, payouts, availableBalance, totalPaidOut 
               </div>
             ))}
           </div>
+
+          <StepUpCode purpose="payout" value={stepUpCode} onChange={setStepUpCode} />
 
           {failedNotes ? (
             <div className="bg-destructive/10 border border-destructive/30 rounded-xl p-3 flex gap-2 text-xs text-destructive">

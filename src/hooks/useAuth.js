@@ -89,8 +89,23 @@ export function useLogout() {
   })
 }
 
+// Changing or setting a password revokes every refresh token the account
+// had (SEC-10), including this tab's -- the response carries a fresh pair
+// to keep this session signed in.
+function storeTokens(res) {
+  const tokens = res?.data?.tokens
+  if (tokens?.access) localStorage.setItem('access_token', tokens.access)
+  if (tokens?.refresh) localStorage.setItem('refresh_token', tokens.refresh)
+}
+
 export function useChangePassword() {
-  return useMutation({ mutationFn: authApi.changePassword })
+  return useMutation({ mutationFn: authApi.changePassword, onSuccess: storeTokens })
+}
+
+// A one-time emailed code that re-confirms a sensitive action (a payout, or
+// adding a payout number). The code is sent back in that action's own request.
+export function useRequestStepUp() {
+  return useMutation({ mutationFn: (purpose) => authApi.requestStepUp(purpose) })
 }
 
 export function useDeleteAccount() {
@@ -114,7 +129,8 @@ export function useSetPassword() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: authApi.setPassword,
-    onSuccess: () => {
+    onSuccess: (res) => {
+      storeTokens(res)
       queryClient.setQueryData(queryKeys.auth.me(), (prev) => prev && { ...prev, has_usable_password: true })
     },
   })

@@ -7,6 +7,8 @@ export const authApi = {
   refresh: (refresh) => apiClient.post('/auth/refresh/', { refresh }).then((r) => r.data),
   changePassword: (data) => apiClient.post('/auth/change-password/', data).then((r) => r.data),
   setPassword: (data) => apiClient.post('/auth/set-password/', data).then((r) => r.data),
+  // Emails the signed-in account a one-time code (purpose: 'payout' | 'payout_destination').
+  requestStepUp: (purpose) => apiClient.post('/auth/step-up/', { purpose }).then((r) => r.data),
   verifyEmail: (token) => apiClient.post('/auth/verify-email/', { token }).then((r) => r.data),
   resendVerification: (email) => apiClient.post('/auth/resend-verification/', { email }).then((r) => r.data),
   requestPasswordReset: (email) =>
