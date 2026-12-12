@@ -1,5 +1,6 @@
 import { createRouter, createRootRoute, createRoute, redirect, Outlet } from '@tanstack/react-router'
 import { queryClient } from '@/api/client'
+import { hasSession } from '@/api/session'
 import { queryKeys } from '@/api/queryKeys'
 import { userApi } from '@/api/userApi'
 import { PublicLayout } from '@/layouts/PublicLayout'
@@ -91,8 +92,7 @@ const rootRoute = createRootRoute({
 // ─── Auth Guards ──────────────────────────────────────────────────────────────
 
 async function requireAuth() {
-  const token = localStorage.getItem('access_token')
-  if (!token) throw redirect({ to: ROUTES.LOGIN })
+  if (!hasSession()) throw redirect({ to: ROUTES.LOGIN })
   try {
     await queryClient.fetchQuery({ queryKey: queryKeys.auth.me(), queryFn: userApi.getMe })
   } catch {

@@ -3,6 +3,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { queryKeys } from '@/api/queryKeys'
 import { authApi } from '@/api/authApi'
 import { userApi } from '@/api/userApi'
+import { clearSession, hasSession, setSession } from '@/api/session'
 import { ROLES, ROUTES, PENDING_INVITATION_STORAGE_KEY } from '@/constants'
 import { landingRouteForResources } from '@/utils/permissions'
 
@@ -24,7 +25,7 @@ export function useMe() {
   return useQuery({
     queryKey: queryKeys.auth.me(),
     queryFn: userApi.getMe,
-    enabled: Boolean(localStorage.getItem('access_token')),
+    enabled: hasSession(),
     retry: false,
   })
 }
@@ -46,8 +47,7 @@ export function useLogin() {
   return useMutation({
     mutationFn: authApi.login,
     onSuccess: (data) => {
-      localStorage.setItem('access_token', data.data.tokens.access)
-      localStorage.setItem('refresh_token', data.data.tokens.refresh)
+      setSession(data.data.user.id)
       queryClient.setQueryData(queryKeys.auth.me(), data.data.user)
       const destination = data.data.user.role === ROLES.ADMIN
         ? '/admin'
@@ -76,30 +76,18 @@ export function useLogout() {
   const navigate = useNavigate()
 
   return useMutation({
-    mutationFn: () => {
-      const refresh = localStorage.getItem('refresh_token')
-      return authApi.logout(refresh)
-    },
+    // The API reads the refresh cookie, blacklists it and clears the cookies.
+    mutationFn: authApi.logout,
     onSettled: () => {
-      localStorage.removeItem('access_token')
-      localStorage.removeItem('refresh_token')
+      clearSession()
       queryClient.clear()
       navigate({ to: '/' })
     },
   })
 }
 
-// Changing or setting a password revokes every refresh token the account
-// had (SEC-10), including this tab's -- the response carries a fresh pair
-// to keep this session signed in.
-function storeTokens(res) {
-  const tokens = res?.data?.tokens
-  if (tokens?.access) localStorage.setItem('access_token', tokens.access)
-  if (tokens?.refresh) localStorage.setItem('refresh_token', tokens.refresh)
-}
-
 export function useChangePassword() {
-  return useMutation({ mutationFn: authApi.changePassword, onSuccess: storeTokens })
+  return useMutation({ mutationFn: authApi.changePassword })
 }
 
 // A one-time emailed code that re-confirms a sensitive action (a payout, or
@@ -117,8 +105,7 @@ export function useDeleteAccount() {
     // Only clear the session on success -- a wrong-password rejection
     // should leave the user logged in to see the error and try again.
     onSuccess: () => {
-      localStorage.removeItem('access_token')
-      localStorage.removeItem('refresh_token')
+      clearSession()
       queryClient.clear()
       navigate({ to: '/' })
     },
@@ -129,8 +116,7 @@ export function useSetPassword() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: authApi.setPassword,
-    onSuccess: (res) => {
-      storeTokens(res)
+    onSuccess: () => {
       queryClient.setQueryData(queryKeys.auth.me(), (prev) => prev && { ...prev, has_usable_password: true })
     },
   })
@@ -169,8 +155,7 @@ export function useGoogleOAuth() {
   return useMutation({
     mutationFn: (idToken) => authApi.googleOAuth(idToken),
     onSuccess: (data) => {
-      localStorage.setItem('access_token', data.data.tokens.access)
-      localStorage.setItem('refresh_token', data.data.tokens.refresh)
+      setSession(data.data.user.id)
       queryClient.setQueryData(queryKeys.auth.me(), data.data.user)
       const destination = data.data.user.role === ROLES.ADMIN
         ? '/admin'
